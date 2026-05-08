@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EY India - Talent Value Impact Simulator (v0.4)</title>
+<style>
+  body { margin: 0; background: #0A0A0F; font-family: system-ui, -apple-system, sans-serif; color: #F4F4F0; }
+  #status { position: fixed; top: 0; left: 0; right: 0; padding: 14px 20px; background: #14141C; border-bottom: 1px solid #2A2A38; z-index: 9999; font-size: 13px; line-height: 1.5; display: none; }
+  #status.show { display: block; }
+  #status.error { background: #2A0E14; border-color: #5A1A28; color: #FFB4B4; }
+  #status .title { font-weight: 600; margin-bottom: 4px; }
+  #status .small { font-size: 11px; opacity: 0.7; margin-top: 6px; font-family: ui-monospace, monospace; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #FFE600; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #boot-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; flex-direction: column; gap: 16px; padding: 40px; text-align: center; }
+  #boot-screen .logo { background: #FFE600; color: black; font-weight: bold; font-size: 24px; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+  #boot-screen .label { color: #8B8B9A; font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; }
+  #boot-screen .check { color: #5A5A6A; font-size: 12px; font-family: ui-monospace, monospace; }
+  #boot-screen .check span { color: #4ADE80; }
+  #boot-screen .check span.fail { color: #F87171; }
+  #boot-screen .check span.wait { color: #FFE600; }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="status"></div>
+<div id="root">
+  <div id="boot-screen">
+    <div class="logo">EY</div>
+    <div class="label">Talent Value Impact Simulator</div>
+    <div class="check"><span class="wait">⟳</span> Loading dependencies...</div>
+    <div id="boot-status" class="check" style="margin-top: 4px; font-size: 10px;"></div>
+  </div>
+</div>
+
+<script>
+  function showStatus(msg, isError) {
+    var el = document.getElementById('status');
+    el.className = 'show' + (isError ? ' error' : '');
+    el.innerHTML = msg;
+  }
+  window.addEventListener('error', function(e) {
+    var msg = '<div class="title">Script error</div>' + (e.message || 'Unknown') +
+              '<div class="small">' + (e.filename || '') + (e.lineno ? ':' + e.lineno : '') + '</div>';
+    showStatus(msg, true);
+  });
+  window.__loaded = { react: false, reactDom: false, recharts: false, tailwind: false };
+  function checkBoot() {
+    var s = document.getElementById('boot-status');
+    if (!s) return;
+    s.innerHTML =
+      'React: <span class="' + (window.__loaded.react ? '' : 'wait') + '">' + (window.__loaded.react ? '✓' : '⟳') + '</span> &nbsp; ' +
+      'ReactDOM: <span class="' + (window.__loaded.reactDom ? '' : 'wait') + '">' + (window.__loaded.reactDom ? '✓' : '⟳') + '</span> &nbsp; ' +
+      'Recharts: <span class="' + (window.__loaded.recharts ? '' : 'wait') + '">' + (window.__loaded.recharts ? '✓' : '⟳') + '</span> &nbsp; ' +
+      'Tailwind: <span class="' + (window.__loaded.tailwind ? '' : 'wait') + '">' + (window.__loaded.tailwind ? '✓' : '⟳') + '</span>';
+  }
+  checkBoot();
+  setTimeout(function() {
+    if (!(window.__loaded.react && window.__loaded.reactDom && window.__loaded.recharts && window.__loaded.tailwind)) {
+      var missing = [];
+      if (!window.__loaded.react) missing.push('React');
+      if (!window.__loaded.reactDom) missing.push('ReactDOM');
+      if (!window.__loaded.recharts) missing.push('Recharts');
+      if (!window.__loaded.tailwind) missing.push('Tailwind');
+      showStatus('<div class="title">Could not load: ' + missing.join(', ') + '</div>Your network is blocking scripts from <b>unpkg.com</b> or <b>cdn.tailwindcss.com</b>. Try mobile data, or ask the sender to host this file on a server.<div class="small">If you are on a personal network and still seeing this — try Chrome, Edge, or Firefox.</div>', true);
+    }
+  }, 8000);
+</script>
+
+<script src="https://cdn.tailwindcss.com" onload="window.__loaded.tailwind=true; checkBoot();" onerror="checkBoot();"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin onload="window.__loaded.react=true; checkBoot();" onerror="checkBoot();"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin onload="window.__loaded.reactDom=true; checkBoot();" onerror="checkBoot();"></script>
+<script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+<script src="https://unpkg.com/recharts@2.12.0/umd/Recharts.min.js" onload="window.__loaded.recharts=true; checkBoot();" onerror="checkBoot();"></script>
+
+<style>
+  body { font-family: 'Instrument Sans', system-ui, sans-serif; }
+  .font-display { font-family: 'Fraunces', serif; font-optical-sizing: auto; }
+  .font-ui { font-family: 'Instrument Sans', system-ui, sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+  input[type=range] { -webkit-appearance: none; background: transparent; }
+  input[type=range]::-webkit-slider-runnable-track { height: 2px; background: #2A2A38; border-radius: 1px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #FFE600; margin-top: -7px; box-shadow: 0 0 0 4px rgba(255,230,0,0.15); cursor: grab; }
+  input[type=range]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 6px rgba(255,230,0,0.25); }
+  input[type=range]::-moz-range-track { height: 2px; background: #2A2A38; border-radius: 1px; }
+  input[type=range]::-moz-range-thumb { height: 16px; width: 16px; border-radius: 50%; background: #FFE600; border: none; box-shadow: 0 0 0 4px rgba(255,230,0,0.15); }
+  input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+  .grain { background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.015) 1px, transparent 0); background-size: 4px 4px; }
+</style>
+
+<script>
+window.__startApp = function() {
+  if (!window.React || !window.ReactDOM || !window.Recharts) {
+    setTimeout(window.__startApp, 200);
+    return;
+  }
+  try {
+(() => {
+  const { useState, useMemo } = React;
+  const { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, Tooltip, ComposedChart, Line, Legend, CartesianGrid } = Recharts;
+  const Ic = ({ children, size = 16, className = "" }) => React.createElement("svg", {
+    xmlns: "http://www.w3.org/2000/svg",
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    className
+  }, children);
+  const _icon = (paths) => (props) => React.createElement(
+    Ic,
+    props,
+    paths.map((p, i) => React.createElement(p[0], { key: i, ...p[1] }))
+  );
+  const Users = _icon([["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" }], ["circle", { cx: 9, cy: 7, r: 4 }], ["path", { d: "M22 21v-2a4 4 0 0 0-3-3.87" }], ["path", { d: "M16 3.13a4 4 0 0 1 0 7.75" }]]);
+  const GraduationCap = _icon([["path", { d: "M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" }], ["path", { d: "M22 10v6" }], ["path", { d: "M6 12.5V16a6 3 0 0 0 12 0v-3.5" }]]);
+  const Sparkles = _icon([["path", { d: "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" }], ["path", { d: "M20 3v4" }], ["path", { d: "M22 5h-4" }], ["path", { d: "M4 17v2" }], ["path", { d: "M5 18H3" }]]);
+  const Heart = _icon([["path", { d: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" }]]);
+  const Megaphone = _icon([["path", { d: "m3 11 18-5v12L3 14v-3z" }], ["path", { d: "M11.6 16.8a3 3 0 1 1-5.8-1.6" }]]);
+  const ArrowUpRight = _icon([["path", { d: "M7 7h10v10" }], ["path", { d: "M7 17 17 7" }]]);
+  const RotateCcw = _icon([["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }], ["path", { d: "M3 3v5h5" }]]);
+  const Info = _icon([["circle", { cx: 12, cy: 12, r: 10 }], ["path", { d: "M12 16v-4" }], ["path", { d: "M12 8h.01" }]]);
+  const Pencil = _icon([["path", { d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" }], ["path", { d: "m15 5 4 4" }]]);
+  const Building2 = _icon([["path", { d: "M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" }], ["path", { d: "M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" }], ["path", { d: "M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" }], ["path", { d: "M10 6h4" }], ["path", { d: "M10 10h4" }], ["path", { d: "M10 14h4" }], ["path", { d: "M10 18h4" }]]);
+  const Layers = _icon([["path", { d: "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" }], ["path", { d: "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" }], ["path", { d: "M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" }]]);
+  const Save = _icon([["path", { d: "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" }], ["polyline", { points: "17 21 17 13 7 13 7 21" }], ["polyline", { points: "7 3 7 8 15 8" }]]);
+  const GitCompare = _icon([["circle", { cx: 5, cy: 6, r: 3 }], ["path", { d: "M12 6h5a2 2 0 0 1 2 2v7" }], ["path", { d: "m15 9-3-3 3-3" }], ["circle", { cx: 19, cy: 18, r: 3 }], ["path", { d: "M12 18H7a2 2 0 0 1-2-2V9" }], ["path", { d: "m9 15 3 3-3 3" }]]);
+  const ArrowLeft = _icon([["path", { d: "m12 19-7-7 7-7" }], ["path", { d: "M19 12H5" }]]);
+  const Trash2 = _icon([["path", { d: "M3 6h18" }], ["path", { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" }], ["path", { d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" }], ["line", { x1: 10, x2: 10, y1: 11, y2: 17 }], ["line", { x1: 14, x2: 14, y1: 11, y2: 17 }]]);
+  const Check = _icon([["polyline", { points: "20 6 9 17 4 12" }]]);
+  const Plus = _icon([["path", { d: "M5 12h14" }], ["path", { d: "M12 5v14" }]]);
+  const HelpCircle = _icon([["circle", { cx: 12, cy: 12, r: 10 }], ["path", { d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" }], ["path", { d: "M12 17h.01" }]]);
+  const X = _icon([["path", { d: "M18 6 6 18" }], ["path", { d: "m6 6 12 12" }]]);
+  const SERVICE_LINES = {
+    techConsulting: { name: "Tech Consulting", code: "TC", fte: 14500, avgSalary: 18e5, billRate: 4200, utilization: 0.74, attrition: 0.21, growthRate: 0.15 },
+    businessConsulting: { name: "Business Consulting", code: "BC", fte: 11500, avgSalary: 19e5, billRate: 4800, utilization: 0.75, attrition: 0.2, growthRate: 0.12 },
+    assurance: { name: "Assurance", code: "ASR", fte: 6800, avgSalary: 13e5, billRate: 2400, utilization: 0.78, attrition: 0.17, growthRate: 0.07 },
+    tax: { name: "Tax", code: "TAX", fte: 6500, avgSalary: 135e4, billRate: 2800, utilization: 0.8, attrition: 0.15, growthRate: 0.08 },
+    sat: { name: "Strategy & Transactions", code: "SAT", fte: 2200, avgSalary: 22e5, billRate: 6e3, utilization: 0.72, attrition: 0.22, growthRate: 0.1 },
+    forensics: { name: "Forensics", code: "FOR", fte: 1600, avgSalary: 16e5, billRate: 3800, utilization: 0.74, attrition: 0.18, growthRate: 0.1 },
+    ops: { name: "Operations", code: "OPS", fte: 1600, avgSalary: 11e5, billRate: 1800, utilization: 0.85, attrition: 0.14, growthRate: 0.05 },
+    eyp: { name: "EY Parthenon", code: "EYP", fte: 1200, avgSalary: 28e5, billRate: 8500, utilization: 0.7, attrition: 0.25, growthRate: 0.18 }
+  };
+  const DEFAULT_FIRM = { fte: 48e3, avgSalary: 155e4, billRate: 3200, utilization: 0.77, attrition: 0.18, hiresPerYear: 14e3 };
+  const WORK_DAYS = 220;
+  const WORK_HOURS = 8;
+  const REPLACEMENT_MULTIPLIER = 1.5;
+  const INVEST_PHASING = [1, 0.3, 0.3];
+  const LEVERS = {
+    hiring: {
+      name: "Hiring",
+      icon: Users,
+      blurb: "Talent acquisition velocity, quality and conversion",
+      subLevers: [
+        { id: "tth", name: "Time to Hire", unit: "days", baseline: 52, min: 20, max: 90, step: 1, better: "lower", cat: "prod", desc: "Each day saved = one extra productive day per new hire", inv: { unit: "hire", rate: 2e3 }, r: [0.6, 0.9, 1] },
+        { id: "qoh", name: "Quality of Hire", unit: "%", baseline: 72, min: 50, max: 95, step: 1, better: "higher", cat: "qual", desc: "% of new hires meeting performance bar at 12 months", inv: { unit: "hire", rate: 800 }, r: [0.4, 0.8, 1] },
+        { id: "oar", name: "Offer Acceptance Rate", unit: "%", baseline: 78, min: 55, max: 95, step: 1, better: "higher", cat: "hire", desc: "Higher acceptance reduces re-search & desk-vacancy cost", inv: { unit: "hire", rate: 1500 }, r: [0.5, 0.85, 1] },
+        { id: "cph", name: "Cost per Hire", unit: "\u20B9", baseline: 2e5, min: 75e3, max: 5e5, step: 5e3, better: "lower", cat: "hire", desc: "Fully-loaded acquisition cost per role filled", inv: { unit: "hire", rate: 0.3 }, r: [0.7, 0.95, 1] },
+        { id: "div", name: "Diverse Hire Ratio", unit: "%", baseline: 38, min: 20, max: 60, step: 1, better: "higher", cat: "qual", desc: "Diverse teams correlate with innovation & decision quality", inv: { unit: "hire", rate: 3e3 }, r: [0.3, 0.7, 1] }
+      ]
+    },
+    learning: {
+      name: "Learning",
+      icon: GraduationCap,
+      blurb: "Capability building, certification and skill velocity",
+      subLevers: [
+        { id: "lhrs", name: "Learning Hours / FTE", unit: "hrs", baseline: 38, min: 10, max: 120, step: 2, better: "higher", cat: "prod", desc: "Effective learning hours converting to applied productivity", inv: { unit: "fte", rate: 500 }, r: [0.3, 0.7, 1] },
+        { id: "sgc", name: "Skill Gap Closure", unit: "%", baseline: 45, min: 20, max: 90, step: 1, better: "higher", cat: "prod", desc: "% of priority skill gaps closed within fiscal year", inv: { unit: "fte", rate: 400 }, r: [0.3, 0.7, 1] },
+        { id: "cert", name: "Certification Completion", unit: "%", baseline: 62, min: 30, max: 95, step: 1, better: "higher", cat: "qual", desc: "Premium-pricing capacity from certified delivery teams", inv: { unit: "fte", rate: 600 }, r: [0.4, 0.8, 1] },
+        { id: "imob", name: "Internal Mobility Rate", unit: "%", baseline: 14, min: 5, max: 35, step: 1, better: "higher", cat: "ret", desc: "Roles filled internally \u2014 avoids external hire & lift", inv: { unit: "fte", rate: 250 }, r: [0.4, 0.8, 1] }
+      ]
+    },
+    experiences: {
+      name: "Experiences",
+      icon: Sparkles,
+      blurb: "Engagement, manager quality, onboarding & wellbeing",
+      subLevers: [
+        { id: "enps", name: "Employee NPS", unit: "pts", baseline: 22, min: -20, max: 70, step: 1, better: "higher", cat: "ret", desc: "Each +10 pts \u2248 -2% attrition (research-backed range)", inv: { unit: "fte", rate: 300 }, r: [0.4, 0.8, 1] },
+        { id: "eng", name: "Engagement Score", unit: "%", baseline: 71, min: 40, max: 95, step: 1, better: "higher", cat: "prod", desc: "Each +5 pts \u2248 +1.5% discretionary productivity", inv: { unit: "fte", rate: 500 }, r: [0.5, 0.85, 1] },
+        { id: "onb", name: "Onboarding NPS", unit: "pts", baseline: 35, min: 0, max: 80, step: 1, better: "higher", cat: "prod", desc: "Reduces ramp-time; faster contribution from new hires", inv: { unit: "hire", rate: 800 }, r: [0.6, 0.9, 1] },
+        { id: "mgr", name: "Manager Effectiveness", unit: "/10", baseline: 7.1, min: 5, max: 9.5, step: 0.1, better: "higher", cat: "ret", desc: "Strongest single predictor of team retention", inv: { unit: "fte", rate: 2e4 }, r: [0.2, 0.6, 1] },
+        { id: "well", name: "Wellbeing Index", unit: "%", baseline: 68, min: 40, max: 95, step: 1, better: "higher", cat: "prod", desc: "Reduces absenteeism & presenteeism losses", inv: { unit: "fte", rate: 400 }, r: [0.5, 0.85, 1] }
+      ]
+    },
+    culture: {
+      name: "Culture",
+      icon: Heart,
+      blurb: "Inclusion, psychological safety & values alignment",
+      subLevers: [
+        { id: "inc", name: "Inclusion Index", unit: "%", baseline: 74, min: 50, max: 95, step: 1, better: "higher", cat: "qual", desc: "Innovation & decision-quality premium from inclusive teams", inv: { unit: "fte", rate: 600 }, r: [0.2, 0.6, 1] },
+        { id: "psaf", name: "Psychological Safety", unit: "%", baseline: 69, min: 40, max: 95, step: 1, better: "higher", cat: "qual", desc: "Reduces rework, escalations & quality escapes", inv: { unit: "fte", rate: 400 }, r: [0.2, 0.6, 1] },
+        { id: "val", name: "Values Alignment", unit: "%", baseline: 76, min: 50, max: 95, step: 1, better: "higher", cat: "ret", desc: "Discretionary commitment & long-tenure correlation", inv: { unit: "fte", rate: 250 }, r: [0.3, 0.7, 1] },
+        { id: "rec", name: "Recognition Frequency", unit: "%", baseline: 58, min: 30, max: 90, step: 1, better: "higher", cat: "prod", desc: "% of FTEs recognised in last 30 days", inv: { unit: "fte", rate: 200 }, r: [0.5, 0.85, 1] }
+      ]
+    },
+    brand: {
+      name: "Brand",
+      icon: Megaphone,
+      blurb: "Employer brand, referrals, alumni & talent pipeline",
+      subLevers: [
+        { id: "ebs", name: "Employer Brand Score", unit: "/100", baseline: 72, min: 50, max: 95, step: 1, better: "higher", cat: "hire", desc: "Composite of Glassdoor, LinkedIn & rankings", inv: { unit: "flat", rate: 5e6 }, r: [0.2, 0.6, 1] },
+        { id: "ref", name: "Referral Hire Rate", unit: "%", baseline: 28, min: 10, max: 55, step: 1, better: "higher", cat: "hire", desc: "Referrals are ~50% cheaper & retain longer", inv: { unit: "hire", rate: 2e3 }, r: [0.5, 0.85, 1] },
+        { id: "boom", name: "Boomerang Rate", unit: "%", baseline: 4, min: 1, max: 15, step: 0.5, better: "higher", cat: "hire", desc: "Returning alumni ramp 60% faster than new hires", inv: { unit: "flat", rate: 2e6 }, r: [0.2, 0.5, 1] },
+        { id: "appvol", name: "Application Quality Index", unit: "%", baseline: 64, min: 40, max: 90, step: 1, better: "higher", cat: "hire", desc: "% of applicants meeting screening bar", inv: { unit: "flat", rate: 15e5 }, r: [0.3, 0.7, 1] }
+      ]
+    }
+  };
+  const ALL_SUB_LEVERS = {};
+  Object.entries(LEVERS).forEach(([leverKey, lever]) => {
+    lever.subLevers.forEach((sl) => {
+      ALL_SUB_LEVERS[sl.id] = { ...sl, leverKey };
+    });
+  });
+  function getPopulation(mode, firm, selected) {
+    if (mode === "firm") {
+      const N2 = firm.fte || 0, S2 = firm.avgSalary || 0, B2 = firm.billRate || 0;
+      const U2 = firm.utilization || 0, A2 = firm.attrition || 0;
+      return { N: N2, S: S2, B: B2, U: U2, A: A2, hiresPerYear: firm.hiresPerYear || 0, revPerFTE: B2 * WORK_HOURS * WORK_DAYS * U2 };
+    }
+    if (selected.length === 0) return null;
+    const agg = selected.reduce((acc, k) => {
+      const s = SERVICE_LINES[k];
+      acc.fte += s.fte;
+      acc.weightedSalary += s.fte * s.avgSalary;
+      acc.weightedBillRate += s.fte * s.billRate;
+      acc.weightedUtil += s.fte * s.utilization;
+      acc.weightedAttr += s.fte * s.attrition;
+      acc.weightedGrowth += s.fte * s.growthRate;
+      return acc;
+    }, { fte: 0, weightedSalary: 0, weightedBillRate: 0, weightedUtil: 0, weightedAttr: 0, weightedGrowth: 0 });
+    const N = agg.fte;
+    const S = agg.weightedSalary / N, B = agg.weightedBillRate / N;
+    const U = agg.weightedUtil / N, A = agg.weightedAttr / N, G = agg.weightedGrowth / N;
+    return { N, S, B, U, A, hiresPerYear: N * (A + G), revPerFTE: B * WORK_HOURS * WORK_DAYS * U };
+  }
+  function autoInvest(sl, delta, pop) {
+    if (delta <= 0) return 0;
+    const scale = sl.inv.unit === "fte" ? pop.N : sl.inv.unit === "hire" ? pop.hiresPerYear : 1;
+    return Math.abs(delta) * sl.inv.rate * scale;
+  }
+  function calcSubLeverImpact(sl, target, base, pop, cphBase) {
+    const { N, S, B, U, hiresPerYear, revPerFTE } = pop;
+    const delta = sl.better === "higher" ? target - base : base - target;
+    let value = 0;
+    switch (sl.id) {
+      case "tth":
+        value = delta * hiresPerYear * B * WORK_HOURS * U;
+        break;
+      case "qoh":
+        value = delta / 100 * hiresPerYear * revPerFTE * 0.4;
+        break;
+      case "oar":
+        value = delta / 100 * hiresPerYear * cphBase * 0.5;
+        break;
+      case "cph":
+        value = delta * hiresPerYear;
+        break;
+      case "div":
+        value = delta / 10 * 0.012 * N * revPerFTE * 0.5;
+        break;
+      case "lhrs":
+        value = delta * N * 0.5 * B * U;
+        break;
+      case "sgc":
+        value = delta / 5 * 3e-3 * N * revPerFTE;
+        break;
+      case "cert":
+        value = delta / 5 * 5e-3 * N * revPerFTE;
+        break;
+      case "imob":
+        value = delta / 100 * hiresPerYear * cphBase * 1.2;
+        break;
+      case "enps":
+        value = delta / 10 * 0.02 * N * S * REPLACEMENT_MULTIPLIER;
+        break;
+      case "eng":
+        value = delta / 5 * 0.015 * N * revPerFTE;
+        break;
+      case "onb":
+        value = delta / 10 * 5 * hiresPerYear * B * WORK_HOURS * U;
+        break;
+      case "mgr":
+        value = delta * 0.02 * N * S * REPLACEMENT_MULTIPLIER;
+        break;
+      case "well":
+        value = delta / 5 * 8e-3 * N * revPerFTE;
+        break;
+      case "inc":
+        value = delta / 5 * 0.01 * N * revPerFTE * 0.6;
+        break;
+      case "psaf":
+        value = delta / 5 * 8e-3 * N * revPerFTE;
+        break;
+      case "val":
+        value = delta / 5 * 6e-3 * N * S * REPLACEMENT_MULTIPLIER;
+        break;
+      case "rec":
+        value = delta / 10 * 0.01 * N * revPerFTE * 0.5;
+        break;
+      case "ebs":
+        value = delta * 8e-3 * hiresPerYear * cphBase;
+        break;
+      case "ref":
+        value = delta / 100 * hiresPerYear * cphBase * 0.5;
+        break;
+      case "boom":
+        value = delta / 100 * hiresPerYear * cphBase * 0.8;
+        break;
+      case "appvol":
+        value = delta / 5 * 0.03 * hiresPerYear * cphBase * 0.4;
+        break;
+      default:
+        value = 0;
+    }
+    return { value, delta };
+  }
+  function buildRationale(sl, target, base, pop, cphBase) {
+    const { N, S, B, U, hiresPerYear, revPerFTE } = pop;
+    const delta = sl.better === "higher" ? target - base : base - target;
+    const fmt = (n) => n >= 1e7 ? `\u20B9${(n / 1e7).toFixed(1)} Cr` : n >= 1e5 ? `\u20B9${(n / 1e5).toFixed(1)} L` : n >= 1e3 ? `\u20B9${(n / 1e3).toFixed(0)}K` : `\u20B9${Math.round(n)}`;
+    const rd = (n) => Math.round(n).toLocaleString("en-IN");
+    const r1 = (n) => n.toFixed(1);
+    const r2 = (n) => n.toFixed(2);
+    switch (sl.id) {
+      case "tth":
+        return {
+          logic: "Each day saved in hiring lets each new hire start producing one day earlier. Multiplied across all hires per year, this is recovered billable capacity.",
+          formula: "Days saved \xD7 Hires/yr \xD7 Bill rate \xD7 Hours/day \xD7 Utilization",
+          plugged: `${rd(delta)} days \xD7 ${rd(hiresPerYear)} hires \xD7 \u20B9${rd(B)}/hr \xD7 ${WORK_HOURS} hrs \xD7 ${(U * 100).toFixed(0)}%`,
+          assumption: "Assumes saved days convert to billable client work at current utilization. Conservative \u2014 ignores any second-order effect on team morale."
+        };
+      case "qoh":
+        return {
+          logic: "Higher-quality hires produce more revenue per head. We assume the productivity premium is 40% of full revenue-per-FTE for the % improvement.",
+          formula: "\u0394 Quality % \xD7 Hires/yr \xD7 Revenue/FTE \xD7 40%",
+          plugged: `${r1(delta)}% \xD7 ${rd(hiresPerYear)} hires \xD7 ${fmt(revPerFTE)} \xD7 40%`,
+          assumption: "40% productivity premium is a directional benchmark from talent quality research. Calibrate against EY internal performance-rating yield."
+        };
+      case "oar":
+        return {
+          logic: "Every declined offer triggers a re-search costing ~50% of cost-per-hire. Higher acceptance avoids those re-runs.",
+          formula: "\u0394 Acceptance % \xD7 Hires/yr \xD7 Cost-per-hire \xD7 50%",
+          plugged: `${r1(delta)}% \xD7 ${rd(hiresPerYear)} hires \xD7 ${fmt(cphBase)} \xD7 50%`,
+          assumption: "Re-search cost = 50% of CPH. Excludes lost productivity from extended vacancy."
+        };
+      case "cph":
+        return {
+          logic: "Direct savings: every rupee shaved from cost-per-hire is multiplied by total annual hires.",
+          formula: "\u0394 Cost per hire \xD7 Hires/yr",
+          plugged: `${fmt(delta)} \xD7 ${rd(hiresPerYear)} hires`,
+          assumption: "Pure cost saving with no quality trade-off assumed. In practice, very low CPH may correlate with lower QoH."
+        };
+      case "div":
+        return {
+          logic: "Diverse teams correlate with stronger innovation and decision quality. We model a 1.2% revenue premium per +10pts of diverse hire ratio, applied to half the FTE base.",
+          formula: "(\u0394 pts \xF7 10) \xD7 1.2% \xD7 FTE \xD7 Revenue/FTE \xD7 50%",
+          plugged: `(${r1(delta)}\xF710) \xD7 1.2% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)} \xD7 50%`,
+          assumption: "Premium based on McKinsey/BCG diversity research \u2014 directional. Half-FTE coverage reflects time for cohort to permeate."
+        };
+      case "lhrs":
+        return {
+          logic: "Each additional learning hour per FTE produces ~half an hour of applied productive work, valued at billable rate \xD7 utilization.",
+          formula: "\u0394 hrs \xD7 FTE \xD7 50% conversion \xD7 Bill rate \xD7 Utilization",
+          plugged: `${r1(delta)} hrs \xD7 ${rd(N)} \xD7 50% \xD7 \u20B9${rd(B)}/hr \xD7 ${(U * 100).toFixed(0)}%`,
+          assumption: "50% conversion rate is conservative. Assumes learning is on relevant skills with timely application."
+        };
+      case "sgc":
+        return {
+          logic: "Closing critical skill gaps unlocks utilization and project-fit. Each +5 pts of closure \u2248 0.3% productivity gain across the workforce.",
+          formula: "(\u0394 pts \xF7 5) \xD7 0.3% \xD7 FTE \xD7 Revenue/FTE",
+          plugged: `(${r1(delta)}\xF75) \xD7 0.3% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)}`,
+          assumption: "0.3% per 5pts is calibrated to assume gaps are in revenue-relevant skills. Sensitive to which gaps are closed."
+        };
+      case "cert":
+        return {
+          logic: "Certified delivery teams support premium pricing. Each +5 pts of certification supports a 0.5% pricing/yield uplift.",
+          formula: "(\u0394 pts \xF7 5) \xD7 0.5% \xD7 FTE \xD7 Revenue/FTE",
+          plugged: `(${r1(delta)}\xF75) \xD7 0.5% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)}`,
+          assumption: "0.5% uplift only materializes if certifications align with high-margin offerings (cloud, AI, ESG, etc.)."
+        };
+      case "imob":
+        return {
+          logic: "Each role filled internally avoids one external hire and the lift cost that comes with it. Internal moves are valued at 1.2\xD7 CPH (faster ramp, retained context).",
+          formula: "\u0394 Mobility % \xD7 Hires/yr \xD7 Cost-per-hire \xD7 1.2",
+          plugged: `${r1(delta)}% \xD7 ${rd(hiresPerYear)} hires \xD7 ${fmt(cphBase)} \xD7 1.2`,
+          assumption: "1.2\xD7 factor accounts for ramp-time savings on internal moves vs external. Assumes mobility doesn't strain originating teams."
+        };
+      case "enps":
+        return {
+          logic: "Every +10 pts of eNPS reduces attrition by ~2 percentage points. Avoided departures save replacement cost (1.5\xD7 annual salary).",
+          formula: "(\u0394 pts \xF7 10) \xD7 2% attrition reduction \xD7 FTE \xD7 Salary \xD7 1.5\xD7",
+          plugged: `(${r1(delta)}\xF710) \xD7 2% \xD7 ${rd(N)} \xD7 ${fmt(S)} \xD7 1.5`,
+          assumption: "2% per 10pts is the mid-point of academic eNPS-attrition correlations. 1.5\xD7 replacement cost is conservative for skilled roles."
+        };
+      case "eng":
+        return {
+          logic: "Each +5 pts of engagement yields ~1.5% discretionary productivity (Gallup-style benchmark).",
+          formula: "(\u0394 pts \xF7 5) \xD7 1.5% \xD7 FTE \xD7 Revenue/FTE",
+          plugged: `(${r1(delta)}\xF75) \xD7 1.5% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)}`,
+          assumption: "Productivity converts to billable value at current utilization. Ceiling effects beyond 85% engagement."
+        };
+      case "onb":
+        return {
+          logic: "Better onboarding compresses ramp time. Each +10 pts of onboarding NPS saves ~5 ramp days per new hire.",
+          formula: "(\u0394 pts \xF7 10) \xD7 5 days \xD7 Hires/yr \xD7 Bill rate \xD7 Hours \xD7 Utilization",
+          plugged: `(${r1(delta)}\xF710) \xD7 5 \xD7 ${rd(hiresPerYear)} \xD7 \u20B9${rd(B)} \xD7 ${WORK_HOURS} \xD7 ${(U * 100).toFixed(0)}%`,
+          assumption: "5 ramp days per +10 pts is anchored on industry benchmarks. Assumes saved days are recovered as billable."
+        };
+      case "mgr":
+        return {
+          logic: "Manager effectiveness is the single biggest predictor of team retention. Each +1 pt on a 10-pt scale reduces team attrition by ~2 pts.",
+          formula: "\u0394 pts \xD7 2% attrition reduction \xD7 FTE \xD7 Salary \xD7 1.5\xD7",
+          plugged: `${r1(delta)} \xD7 2% \xD7 ${rd(N)} \xD7 ${fmt(S)} \xD7 1.5`,
+          assumption: "2% per point is from Gallup/CEB research. Manager investment (training/coaching) is meaningful \u2014 see investment row."
+        };
+      case "well":
+        return {
+          logic: "Wellbeing reduces absenteeism and presenteeism. Each +5 pts of wellbeing index \u2248 0.8% productivity recovery.",
+          formula: "(\u0394 pts \xF7 5) \xD7 0.8% \xD7 FTE \xD7 Revenue/FTE",
+          plugged: `(${r1(delta)}\xF75) \xD7 0.8% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)}`,
+          assumption: "0.8% combines absenteeism reduction (~0.3%) and presenteeism (~0.5%). Conservative for knowledge work."
+        };
+      case "inc":
+        return {
+          logic: "Inclusive teams produce better decisions and innovate faster. Each +5 pts of inclusion \u2248 1% revenue premium, applied to 60% of FTE base (time-to-permeate).",
+          formula: "(\u0394 pts \xF7 5) \xD7 1% \xD7 FTE \xD7 Revenue/FTE \xD7 60%",
+          plugged: `(${r1(delta)}\xF75) \xD7 1% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)} \xD7 60%`,
+          assumption: "60% coverage reflects gradual permeation. Inclusion is hard to move quickly \u2014 see slow ramp curve."
+        };
+      case "psaf":
+        return {
+          logic: "Psychological safety reduces rework, escalations and quality escapes. Each +5 pts \u2248 0.8% productivity recovery.",
+          formula: "(\u0394 pts \xF7 5) \xD7 0.8% \xD7 FTE \xD7 Revenue/FTE",
+          plugged: `(${r1(delta)}\xF75) \xD7 0.8% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)}`,
+          assumption: "Edmondson-style benchmark. Most relevant in regulated and complex-delivery practices."
+        };
+      case "val":
+        return {
+          logic: "Strong values alignment correlates with longer tenure. Each +5 pts \u2248 0.6% attrition reduction.",
+          formula: "(\u0394 pts \xF7 5) \xD7 0.6% \xD7 FTE \xD7 Salary \xD7 1.5\xD7",
+          plugged: `(${r1(delta)}\xF75) \xD7 0.6% \xD7 ${rd(N)} \xD7 ${fmt(S)} \xD7 1.5`,
+          assumption: "Smaller per-point effect than eNPS \u2014 values is a slow-moving cultural marker."
+        };
+      case "rec":
+        return {
+          logic: "Frequent recognition lifts engagement-equivalent productivity. Each +10 pts of recognition frequency \u2248 1% productivity, scaled to 50%.",
+          formula: "(\u0394 pts \xF7 10) \xD7 1% \xD7 FTE \xD7 Revenue/FTE \xD7 50%",
+          plugged: `(${r1(delta)}\xF710) \xD7 1% \xD7 ${rd(N)} \xD7 ${fmt(revPerFTE)} \xD7 50%`,
+          assumption: "50% scaling avoids double-counting with engagement lever \u2014 they overlap."
+        };
+      case "ebs":
+        return {
+          logic: "Stronger employer brand reduces cost-per-hire (cheaper sourcing, more inbound). Each +1 pt of brand score \u2248 0.8% CPH reduction.",
+          formula: "\u0394 pts \xD7 0.8% \xD7 Hires/yr \xD7 Cost-per-hire",
+          plugged: `${r1(delta)} \xD7 0.8% \xD7 ${rd(hiresPerYear)} \xD7 ${fmt(cphBase)}`,
+          assumption: "Brand impact on CPH is well-documented (LinkedIn data ~0.5\u20131% per pt). Brand investment is mostly fixed-cost."
+        };
+      case "ref":
+        return {
+          logic: "Referral hires cost roughly 50% less than non-referrals (no agency fee, lower screening cost).",
+          formula: "\u0394 Referral % \xD7 Hires/yr \xD7 Cost-per-hire \xD7 50%",
+          plugged: `${r1(delta)}% \xD7 ${rd(hiresPerYear)} \xD7 ${fmt(cphBase)} \xD7 50%`,
+          assumption: "50% saving net of referral bonus. Also retains better \u2014 not counted here to avoid double-counting with retention levers."
+        };
+      case "boom":
+        return {
+          logic: "Boomerang hires (returning alumni) ramp ~60% faster and cost less to source. Modeled as 80% of CPH saved per boomerang.",
+          formula: "\u0394 Boomerang % \xD7 Hires/yr \xD7 Cost-per-hire \xD7 80%",
+          plugged: `${r1(delta)}% \xD7 ${rd(hiresPerYear)} \xD7 ${fmt(cphBase)} \xD7 80%`,
+          assumption: "80% factor combines acquisition saving + ramp-time recovery. Requires a functioning alumni program."
+        };
+      case "appvol":
+        return {
+          logic: "Higher application quality means fewer wasted screening cycles. Each +5 pts \u2248 3% reduction in screening cost component (~40% of CPH).",
+          formula: "(\u0394 pts \xF7 5) \xD7 3% \xD7 Hires/yr \xD7 Cost-per-hire \xD7 40%",
+          plugged: `(${r1(delta)}\xF75) \xD7 3% \xD7 ${rd(hiresPerYear)} \xD7 ${fmt(cphBase)} \xD7 40%`,
+          assumption: "Screening is roughly 40% of CPH. Quality lift saves recruiter time, not advertising spend."
+        };
+      default:
+        return { logic: "\u2014", formula: "\u2014", plugged: "\u2014", assumption: "\u2014" };
+    }
+  }
+  function calcImpact(targets, baselines, investmentOverrides, pop) {
+    var _a;
+    if (!pop || pop.N === 0) return null;
+    const cphBase = (_a = baselines.cph) != null ? _a : 2e5;
+    const impacts = {};
+    Object.entries(LEVERS).forEach(([leverKey, lever]) => {
+      impacts[leverKey] = {};
+      lever.subLevers.forEach((sl) => {
+        var _a2, _b;
+        const base = (_a2 = baselines[sl.id]) != null ? _a2 : sl.baseline;
+        const target = (_b = targets[sl.id]) != null ? _b : base;
+        const { value, delta } = calcSubLeverImpact(sl, target, base, pop, cphBase);
+        const auto = autoInvest(sl, delta, pop);
+        const investY1 = investmentOverrides[sl.id] !== void 0 ? investmentOverrides[sl.id] : auto;
+        const yearImpact = sl.r.map((rN) => value * rN);
+        const yearInvest = INVEST_PHASING.map((p) => investY1 * p);
+        impacts[leverKey][sl.id] = {
+          value,
+          delta,
+          cat: sl.cat,
+          name: sl.name,
+          autoInvest: auto,
+          investY1,
+          yearImpact,
+          yearInvest,
+          impact3yr: yearImpact.reduce((a, b) => a + b, 0),
+          invest3yr: yearInvest.reduce((a, b) => a + b, 0)
+        };
+      });
+    });
+    return { impacts, baseline: pop };
+  }
+  function calcPaybackMonths(yearImpact, yearInvest) {
+    let cum = 0;
+    for (let i = 0; i < 3; i++) {
+      const cf = yearImpact[i] - yearInvest[i];
+      if (cum + cf >= 0 && cf > 0) {
+        const fraction = -cum / cf;
+        return Math.max(0, Math.min(36, i * 12 + fraction * 12));
+      }
+      cum += cf;
+    }
+    return null;
+  }
+  function aggregateMetrics(result) {
+    if (!result) return null;
+    let value = 0, impact3yr = 0, invest3yr = 0, investY1 = 0;
+    const yearImpact = [0, 0, 0], yearInvest = [0, 0, 0];
+    const byCat = { prod: 0, ret: 0, hire: 0, qual: 0 };
+    const byLever = {};
+    Object.entries(result.impacts).forEach(([leverKey, subs]) => {
+      let leverSum = 0;
+      Object.values(subs).forEach((s) => {
+        value += s.value;
+        impact3yr += s.impact3yr;
+        invest3yr += s.invest3yr;
+        investY1 += s.investY1;
+        for (let i = 0; i < 3; i++) {
+          yearImpact[i] += s.yearImpact[i];
+          yearInvest[i] += s.yearInvest[i];
+        }
+        byCat[s.cat] = (byCat[s.cat] || 0) + s.value;
+        leverSum += s.value;
+      });
+      byLever[leverKey] = leverSum;
+    });
+    const net3yr = impact3yr - invest3yr;
+    const roi = invest3yr > 0 ? net3yr / invest3yr : null;
+    const payback = calcPaybackMonths(yearImpact, yearInvest);
+    return { value, impact3yr, invest3yr, investY1, net3yr, roi, payback, yearImpact, yearInvest, byCat, byLever };
+  }
+  const fmtINR = (n) => {
+    if (n === null || n === void 0 || isNaN(n)) return "\u20B90";
+    const sign = n < 0 ? "-" : "";
+    const abs = Math.abs(n);
+    if (abs >= 1e7) {
+      const cr = abs / 1e7;
+      if (cr >= 1e3) return `${sign}\u20B9${cr.toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr`;
+      return `${sign}\u20B9${cr.toFixed(cr >= 100 ? 0 : cr >= 10 ? 1 : 2)} Cr`;
+    }
+    if (abs >= 1e5) return `${sign}\u20B9${(abs / 1e5).toFixed(1)} L`;
+    if (abs >= 1e3) return `${sign}\u20B9${(abs / 1e3).toFixed(0)}K`;
+    return `${sign}\u20B9${abs.toFixed(0)}`;
+  };
+  const fmtVal = (n, unit) => {
+    if (unit === "\u20B9") return fmtINR(n);
+    if (unit === "/10") return `${n.toFixed(1)}/10`;
+    if (unit === "/100") return `${Math.round(n)}/100`;
+    if (unit === "%") return `${Math.round(n)}%`;
+    if (unit === "pts") return `${Math.round(n)} pts`;
+    return `${Math.round(n)} ${unit}`;
+  };
+  const fmtPct = (n) => n === null || isNaN(n) ? "\u2014" : `${(n * 100).toFixed(0)}%`;
+  const fmtMonths = (n) => n === null || isNaN(n) ? "\u2014" : n < 12 ? `${n.toFixed(1)} mo` : `${(n / 12).toFixed(1)} yr`;
+  const CAT_META = {
+    prod: { name: "Productivity", color: "#FFE600" },
+    ret: { name: "Retention", color: "#7DD3FC" },
+    hire: { name: "Hiring Efficiency", color: "#A78BFA" },
+    qual: { name: "Quality Premium", color: "#4ADE80" }
+  };
+  function NumInput({ value, onChange, suffix, prefix, step = 1, width = 80 }) {
+    return /* @__PURE__ */ React.createElement("div", { className: "inline-flex items-center bg-[#0A0A0F] border border-[#2A2A38] hover:border-[#FFE600]/60 focus-within:border-[#FFE600] transition px-2 py-1" }, prefix && /* @__PURE__ */ React.createElement("span", { className: "text-[#8B8B9A] text-xs font-mono mr-1" }, prefix), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        type: "number",
+        value,
+        step,
+        onChange: (e) => {
+          const v = e.target.value === "" ? 0 : parseFloat(e.target.value);
+          if (!isNaN(v)) onChange(v);
+        },
+        className: "bg-transparent text-[#F4F4F0] font-mono text-xs outline-none",
+        style: { width }
+      }
+    ), suffix && /* @__PURE__ */ React.createElement("span", { className: "text-[#8B8B9A] text-xs font-mono ml-1" }, suffix));
+  }
+  function FirmField({ label, value, onChange, suffix, step = 1, display }) {
+    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-wider text-[#5A5A6A] mb-1" }, label), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement(NumInput, { value, onChange, step, suffix }), display && /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono text-[#8B8B9A]" }, display)));
+  }
+  function StatBlock({ label, value, sub, color = "text-[#F4F4F0]" }) {
+    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-[0.15em] text-[#5A5A6A] mb-1" }, label), /* @__PURE__ */ React.createElement("div", { className: `font-mono text-base ${color}` }, value), sub && /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-[#5A5A6A] font-mono mt-0.5" }, sub));
+  }
+  function App() {
+    const [mode, setMode] = useState("firm");
+    const [selected, setSelected] = useState(["techConsulting"]);
+    const [firm, setFirm] = useState(DEFAULT_FIRM);
+    const [activeLever, setActiveLever] = useState("hiring");
+    const [view, setView] = useState("editor");
+    const initBaselines = () => {
+      const v = {};
+      Object.values(LEVERS).forEach((lv) => lv.subLevers.forEach((sl) => v[sl.id] = sl.baseline));
+      return v;
+    };
+    const [baselines, setBaselines] = useState(initBaselines);
+    const [targets, setTargets] = useState(initBaselines);
+    const [investments, setInvestments] = useState({});
+    const [openRationale, setOpenRationale] = useState(null);
+    const [scenarios, setScenarios] = useState([]);
+    const [activeScenarioId, setActiveScenarioId] = useState(null);
+    const [compareIds, setCompareIds] = useState([]);
+    const pop = useMemo(() => getPopulation(mode, firm, selected), [mode, firm, selected]);
+    const result = useMemo(() => calcImpact(targets, baselines, investments, pop), [targets, baselines, investments, pop]);
+    const metrics = useMemo(() => aggregateMetrics(result), [result]);
+    const toggleLine = (k) => setSelected((prev) => prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]);
+    const resetAll = () => {
+      setBaselines(initBaselines());
+      setTargets(initBaselines());
+      setFirm(DEFAULT_FIRM);
+      setInvestments({});
+      setActiveScenarioId(null);
+    };
+    const updateBaseline = (slId, newBase, slDef) => {
+      const oldBase = baselines[slId], oldTarget = targets[slId];
+      const delta = oldTarget - oldBase;
+      const proposed = newBase + delta;
+      const clamped = Math.max(slDef.min, Math.min(slDef.max, proposed));
+      setBaselines((b) => ({ ...b, [slId]: newBase }));
+      setTargets((t) => ({ ...t, [slId]: clamped }));
+    };
+    const saveScenario = () => {
+      const name = window.prompt("Name this scenario:", `Scenario ${scenarios.length + 1}`);
+      if (!name) return;
+      const snapshot = { mode, selected: [...selected], firm: { ...firm }, baselines: { ...baselines }, targets: { ...targets }, investments: { ...investments } };
+      const id = `s_${Date.now()}`;
+      setScenarios((sc) => [...sc, { id, name, createdAt: Date.now(), snapshot }]);
+      setActiveScenarioId(id);
+    };
+    const loadScenario = (id) => {
+      const sc = scenarios.find((s) => s.id === id);
+      if (!sc) return;
+      const { snapshot } = sc;
+      setMode(snapshot.mode);
+      setSelected(snapshot.selected);
+      setFirm(snapshot.firm);
+      setBaselines(snapshot.baselines);
+      setTargets(snapshot.targets);
+      setInvestments(snapshot.investments);
+      setActiveScenarioId(id);
+    };
+    const deleteScenario = (id) => {
+      if (!window.confirm("Delete this scenario?")) return;
+      setScenarios((sc) => sc.filter((s) => s.id !== id));
+      setCompareIds((c) => c.filter((x) => x !== id));
+      if (activeScenarioId === id) setActiveScenarioId(null);
+    };
+    const toggleCompare = (id) => {
+      setCompareIds((prev) => {
+        if (prev.includes(id)) return prev.filter((x) => x !== id);
+        if (prev.length >= 3) return [...prev.slice(1), id];
+        return [...prev, id];
+      });
+    };
+    const activeLeverDef = LEVERS[activeLever];
+    const impliedGrowth = pop && mode === "firm" && firm.fte > 0 ? (firm.hiresPerYear - firm.fte * firm.attrition) / firm.fte : null;
+    const barData = Object.entries(LEVERS).map(([k, lv]) => ({ name: lv.name, value: (metrics == null ? void 0 : metrics.byLever[k]) || 0, key: k }));
+    const buildupData = metrics ? [
+      { year: "Y1", impact: metrics.yearImpact[0], invest: metrics.yearInvest[0], net: metrics.yearImpact[0] - metrics.yearInvest[0] },
+      { year: "Y2", impact: metrics.yearImpact[1], invest: metrics.yearInvest[1], net: metrics.yearImpact[1] - metrics.yearInvest[1] },
+      { year: "Y3", impact: metrics.yearImpact[2], invest: metrics.yearInvest[2], net: metrics.yearImpact[2] - metrics.yearInvest[2] }
+    ] : [];
+    const cumulativeData = metrics ? buildupData.reduce((acc, d, i) => {
+      var _a;
+      const prev = ((_a = acc[i - 1]) == null ? void 0 : _a.cum) || 0;
+      acc.push({ year: d.year, cum: prev + d.net });
+      return acc;
+    }, []) : [];
+    const buildupMerged = buildupData.map((d, i) => ({ ...d, cum: cumulativeData[i].cum }));
+    return /* @__PURE__ */ React.createElement("div", { className: "min-h-screen bg-[#0A0A0F] text-[#F4F4F0]" }, /* @__PURE__ */ React.createElement("style", null, `
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+        .font-display { font-family: 'Fraunces', serif; font-optical-sizing: auto; }
+        .font-ui { font-family: 'Instrument Sans', system-ui, sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        body { font-family: 'Instrument Sans', system-ui, sans-serif; }
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-runnable-track { height: 2px; background: #2A2A38; border-radius: 1px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #FFE600; margin-top: -7px; box-shadow: 0 0 0 4px rgba(255,230,0,0.15); cursor: grab; }
+        input[type=range]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 6px rgba(255,230,0,0.25); }
+        input[type=range]::-moz-range-track { height: 2px; background: #2A2A38; border-radius: 1px; }
+        input[type=range]::-moz-range-thumb { height: 16px; width: 16px; border-radius: 50%; background: #FFE600; border: none; box-shadow: 0 0 0 4px rgba(255,230,0,0.15); }
+        input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        .grain { background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.015) 1px, transparent 0); background-size: 4px 4px; }
+      `), /* @__PURE__ */ React.createElement("div", { className: "grain min-h-screen" }, /* @__PURE__ */ React.createElement("header", { className: "border-b border-[#1C1C26] px-8 py-5" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between flex-wrap gap-4" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-[#FFE600] text-black font-display font-bold text-xl w-10 h-10 flex items-center justify-center" }, "EY"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A]" }, "EY India \xB7 Talent Function \xB7 Leadership Tool"), /* @__PURE__ */ React.createElement("h1", { className: "font-display text-2xl font-medium leading-tight" }, "Value Impact Simulator"))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "hidden md:flex items-center gap-2 text-xs text-[#8B8B9A]" }, /* @__PURE__ */ React.createElement("div", { className: "w-1.5 h-1.5 rounded-full bg-[#4ADE80]" }), " v0.3 prototype"), /* @__PURE__ */ React.createElement("button", { onClick: resetAll, className: "flex items-center gap-2 px-3 py-1.5 text-xs uppercase tracking-wider border border-[#2A2A38] hover:border-[#FFE600] hover:text-[#FFE600] transition" }, /* @__PURE__ */ React.createElement(RotateCcw, { size: 12 }), " Reset")))), /* @__PURE__ */ React.createElement("div", { className: "border-b border-[#1C1C26] px-8 py-3 bg-[#0E0E14]" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3 flex-wrap" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A]" }, "Scenarios"), /* @__PURE__ */ React.createElement("button", { onClick: saveScenario, className: "flex items-center gap-1.5 px-2.5 py-1 text-xs border border-[#2A2A38] hover:border-[#FFE600] hover:text-[#FFE600] transition" }, /* @__PURE__ */ React.createElement(Save, { size: 11 }), " Save current"), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, scenarios.map((s) => {
+      const isActive = activeScenarioId === s.id;
+      const inCompare = compareIds.includes(s.id);
+      return /* @__PURE__ */ React.createElement("div", { key: s.id, className: `flex items-center gap-1 px-2 py-1 text-xs border transition ${isActive ? "bg-[#FFE600]/10 border-[#FFE600] text-[#FFE600]" : inCompare ? "border-[#7DD3FC]/60 text-[#7DD3FC]" : "border-[#2A2A38] text-[#8B8B9A]"}` }, /* @__PURE__ */ React.createElement("button", { onClick: () => loadScenario(s.id), className: "hover:text-[#F4F4F0] transition" }, isActive && /* @__PURE__ */ React.createElement(Check, { size: 10, className: "inline mr-1" }), s.name), /* @__PURE__ */ React.createElement("button", { onClick: () => toggleCompare(s.id), title: "Add to comparison", className: "text-[#5A5A6A] hover:text-[#7DD3FC] transition pl-1 border-l border-[#2A2A38]" }, inCompare ? /* @__PURE__ */ React.createElement(Check, { size: 10 }) : /* @__PURE__ */ React.createElement(Plus, { size: 10 })), /* @__PURE__ */ React.createElement("button", { onClick: () => deleteScenario(s.id), title: "Delete", className: "text-[#5A5A6A] hover:text-[#F87171] transition" }, /* @__PURE__ */ React.createElement(Trash2, { size: 10 })));
+    }), scenarios.length === 0 && /* @__PURE__ */ React.createElement("span", { className: "text-xs text-[#5A5A6A] italic" }, "No scenarios saved yet")), compareIds.length >= 2 && view === "editor" && /* @__PURE__ */ React.createElement("button", { onClick: () => setView("compare"), className: "ml-auto flex items-center gap-1.5 px-3 py-1 text-xs bg-[#7DD3FC]/15 border border-[#7DD3FC]/60 text-[#7DD3FC] hover:bg-[#7DD3FC]/25 transition" }, /* @__PURE__ */ React.createElement(GitCompare, { size: 12 }), " Compare ", compareIds.length), view === "compare" && /* @__PURE__ */ React.createElement("button", { onClick: () => setView("editor"), className: "ml-auto flex items-center gap-1.5 px-3 py-1 text-xs border border-[#2A2A38] hover:border-[#FFE600] hover:text-[#FFE600] transition" }, /* @__PURE__ */ React.createElement(ArrowLeft, { size: 12 }), " Back to editor"))), view === "compare" ? /* @__PURE__ */ React.createElement(CompareView, { scenarios: scenarios.filter((s) => compareIds.includes(s.id)) }) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "border-b border-[#1C1C26] px-8 py-4" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-4 flex-wrap" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A]" }, "Scope"), /* @__PURE__ */ React.createElement("div", { className: "inline-flex border border-[#2A2A38]" }, /* @__PURE__ */ React.createElement("button", { onClick: () => setMode("firm"), className: `flex items-center gap-2 px-4 py-1.5 text-xs transition ${mode === "firm" ? "bg-[#FFE600] text-black" : "text-[#8B8B9A] hover:text-[#F4F4F0]"}` }, /* @__PURE__ */ React.createElement(Building2, { size: 13 }), " Firm Level"), /* @__PURE__ */ React.createElement("button", { onClick: () => setMode("service"), className: `flex items-center gap-2 px-4 py-1.5 text-xs transition border-l border-[#2A2A38] ${mode === "service" ? "bg-[#FFE600] text-black" : "text-[#8B8B9A] hover:text-[#F4F4F0]"}` }, /* @__PURE__ */ React.createElement(Layers, { size: 13 }), " Service Lines")), mode === "service" && /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2 ml-2" }, Object.entries(SERVICE_LINES).map(([k, sl]) => {
+      const on = selected.includes(k);
+      return /* @__PURE__ */ React.createElement("button", { key: k, onClick: () => toggleLine(k), className: `px-3 py-1.5 text-xs flex items-center gap-2 transition border ${on ? "bg-[#FFE600] text-black border-[#FFE600]" : "border-[#2A2A38] text-[#8B8B9A] hover:border-[#F4F4F0] hover:text-[#F4F4F0]"}` }, /* @__PURE__ */ React.createElement("span", { className: "font-mono" }, sl.code), /* @__PURE__ */ React.createElement("span", { className: "font-ui" }, sl.name), /* @__PURE__ */ React.createElement("span", { className: `font-mono ${on ? "text-black/60" : "text-[#5A5A6A]"}` }, (sl.fte / 1e3).toFixed(1), "k"));
+    })))), mode === "firm" && /* @__PURE__ */ React.createElement("div", { className: "border-b border-[#1C1C26] bg-[#0E0E14] px-8 py-5" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 mb-3" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A]" }, "Firm population"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] uppercase tracking-wider text-[#FFE600]/70 flex items-center gap-1" }, /* @__PURE__ */ React.createElement(Pencil, { size: 10 }), " editable \u2014 your numbers")), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-x-6 gap-y-3" }, /* @__PURE__ */ React.createElement(FirmField, { label: "Total FTE", value: firm.fte, step: 500, onChange: (v) => setFirm({ ...firm, fte: v }) }), /* @__PURE__ */ React.createElement(FirmField, { label: "Avg Salary", value: firm.avgSalary, step: 5e4, onChange: (v) => setFirm({ ...firm, avgSalary: v }), display: fmtINR(firm.avgSalary) }), /* @__PURE__ */ React.createElement(FirmField, { label: "Bill Rate", value: firm.billRate, step: 100, suffix: "/hr", onChange: (v) => setFirm({ ...firm, billRate: v }), display: `\u20B9${firm.billRate.toLocaleString("en-IN")}/hr` }), /* @__PURE__ */ React.createElement(FirmField, { label: "Utilization", value: Math.round(firm.utilization * 100), suffix: "%", onChange: (v) => setFirm({ ...firm, utilization: v / 100 }) }), /* @__PURE__ */ React.createElement(FirmField, { label: "Attrition", value: Math.round(firm.attrition * 100), suffix: "%", onChange: (v) => setFirm({ ...firm, attrition: v / 100 }) }), /* @__PURE__ */ React.createElement(FirmField, { label: "Hires / yr", value: firm.hiresPerYear, step: 500, onChange: (v) => setFirm({ ...firm, hiresPerYear: v }) }), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-wider text-[#5A5A6A] mb-1" }, "Implied Growth"), /* @__PURE__ */ React.createElement("div", { className: `font-mono text-sm ${impliedGrowth >= 0 ? "text-[#4ADE80]" : "text-[#F87171]"}` }, impliedGrowth >= 0 ? "+" : "", (impliedGrowth * 100).toFixed(1), "%")))), !pop || pop.N === 0 ? /* @__PURE__ */ React.createElement("div", { className: "px-8 py-20 text-center text-[#8B8B9A]" }, mode === "firm" ? "Set firm population above to begin." : "Select at least one service line to begin.") : /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-[260px_1fr_420px] min-h-[calc(100vh-260px)]" }, /* @__PURE__ */ React.createElement("aside", { className: "border-r border-[#1C1C26] p-6" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A] mb-4" }, "Talent Levers"), /* @__PURE__ */ React.createElement("nav", { className: "space-y-1" }, Object.entries(LEVERS).map(([k, lv]) => {
+      const Icon = lv.icon;
+      const on = activeLever === k;
+      const lvImpact = (metrics == null ? void 0 : metrics.byLever[k]) || 0;
+      return /* @__PURE__ */ React.createElement("button", { key: k, onClick: () => setActiveLever(k), className: `w-full text-left px-3 py-3 transition group ${on ? "bg-[#14141C] border-l-2 border-[#FFE600]" : "border-l-2 border-transparent hover:bg-[#14141C]/50"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement(Icon, { size: 15, className: on ? "text-[#FFE600]" : "text-[#8B8B9A]" }), /* @__PURE__ */ React.createElement("span", { className: `font-ui text-sm ${on ? "text-[#F4F4F0]" : "text-[#8B8B9A]"}` }, lv.name)), /* @__PURE__ */ React.createElement("span", { className: `font-mono text-xs ${lvImpact > 0 ? "text-[#FFE600]" : lvImpact < 0 ? "text-[#F87171]" : "text-[#5A5A6A]"}` }, fmtINR(lvImpact))), /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-[#5A5A6A] mt-1 pl-[26px] leading-snug" }, lv.blurb));
+    })), /* @__PURE__ */ React.createElement("div", { className: "mt-8 pt-6 border-t border-[#1C1C26]" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A] mb-3" }, "Coverage"), /* @__PURE__ */ React.createElement("div", { className: "font-display text-3xl text-[#F4F4F0]" }, (pop.N / 1e3).toLocaleString(void 0, { maximumFractionDigits: 1 }), "k"), /* @__PURE__ */ React.createElement("div", { className: "text-xs text-[#8B8B9A] mt-1" }, "FTE \xB7 ", mode === "firm" ? "firm-wide" : `${selected.length} line${selected.length > 1 ? "s" : ""}`))), /* @__PURE__ */ React.createElement("main", { className: "p-8 overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "mb-8" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-baseline gap-3 mb-1" }, /* @__PURE__ */ React.createElement("h2", { className: "font-display text-3xl font-medium" }, activeLeverDef.name), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-xs text-[#8B8B9A] uppercase tracking-wider" }, "/", Object.keys(LEVERS).indexOf(activeLever) + 1, "/", Object.keys(LEVERS).length)), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-[#8B8B9A] max-w-xl" }, activeLeverDef.blurb, ". Edit your current baseline, drag the target slider, and tune the investment to model net value, ROI and payback.")), /* @__PURE__ */ React.createElement("div", { className: "space-y-4" }, activeLeverDef.subLevers.map((sl) => {
+      const base = baselines[sl.id];
+      const target = targets[sl.id];
+      const delta = sl.better === "higher" ? target - base : base - target;
+      const subResult = result == null ? void 0 : result.impacts[activeLever][sl.id];
+      const impact = (subResult == null ? void 0 : subResult.value) || 0;
+      const investY1 = (subResult == null ? void 0 : subResult.investY1) || 0;
+      const impact3 = (subResult == null ? void 0 : subResult.impact3yr) || 0;
+      const invest3 = (subResult == null ? void 0 : subResult.invest3yr) || 0;
+      const net3 = impact3 - invest3;
+      const subPayback = subResult ? calcPaybackMonths(subResult.yearImpact, subResult.yearInvest) : null;
+      const subROI = invest3 > 0 ? net3 / invest3 : null;
+      const basePct = Math.max(0, Math.min(100, (base - sl.min) / (sl.max - sl.min) * 100));
+      const cat = CAT_META[sl.cat];
+      const isEdited = base !== sl.baseline;
+      const isInvOverride = investments[sl.id] !== void 0;
+      return /* @__PURE__ */ React.createElement("div", { key: sl.id, className: "bg-[#14141C] border border-[#1C1C26] p-5 hover:border-[#2A2A38] transition" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-start justify-between mb-3 gap-4" }, /* @__PURE__ */ React.createElement("div", { className: "flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 mb-1 flex-wrap" }, /* @__PURE__ */ React.createElement("h3", { className: "font-ui font-medium text-[#F4F4F0]" }, sl.name), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm font-mono", style: { color: cat.color, backgroundColor: `${cat.color}15` } }, cat.name), isEdited && /* @__PURE__ */ React.createElement("span", { className: "text-[10px] uppercase tracking-wider text-[#FFE600]/70 flex items-center gap-1" }, /* @__PURE__ */ React.createElement(Pencil, { size: 9 }), " custom base"), /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          onClick: () => setOpenRationale(openRationale === sl.id ? null : sl.id),
+          className: `flex items-center gap-1 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm font-ui transition border ${openRationale === sl.id ? "bg-[#FFE600]/10 border-[#FFE600]/60 text-[#FFE600]" : "border-[#2A2A38] text-[#8B8B9A] hover:border-[#FFE600] hover:text-[#FFE600]"}`,
+          title: "Show how this is calculated"
+        },
+        /* @__PURE__ */ React.createElement(HelpCircle, { size: 10 }),
+        " ",
+        openRationale === sl.id ? "Hide math" : "Show math"
+      )), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-[#8B8B9A] leading-snug" }, sl.desc), openRationale === sl.id && (() => {
+        var _a;
+        const r = buildRationale(sl, target, base, pop, (_a = baselines.cph) != null ? _a : 2e5);
+        return /* @__PURE__ */ React.createElement("div", { className: "mt-3 p-3 bg-[#0A0A0F] border border-[#FFE600]/30 text-xs space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-start justify-between gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-[0.15em] text-[#FFE600]/80 font-ui" }, "How this value is calculated"), /* @__PURE__ */ React.createElement("button", { onClick: () => setOpenRationale(null), className: "text-[#5A5A6A] hover:text-[#F4F4F0]" }, /* @__PURE__ */ React.createElement(X, { size: 11 }))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-wider text-[#5A5A6A] mb-1" }, "Logic"), /* @__PURE__ */ React.createElement("p", { className: "text-[#F4F4F0] leading-relaxed" }, r.logic)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-wider text-[#5A5A6A] mb-1" }, "Formula"), /* @__PURE__ */ React.createElement("div", { className: "font-mono text-[11px] text-[#F4F4F0] bg-[#14141C] px-2 py-1.5 border border-[#2A2A38]" }, r.formula)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-wider text-[#5A5A6A] mb-1" }, "With your numbers"), /* @__PURE__ */ React.createElement("div", { className: "font-mono text-[11px] text-[#FFE600] bg-[#14141C] px-2 py-1.5 border border-[#2A2A38]" }, r.plugged, /* @__PURE__ */ React.createElement("div", { className: "text-[#4ADE80] mt-1 pt-1 border-t border-[#2A2A38]" }, "= ", fmtINR(impact), " per year (at maturity)"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-wider text-[#5A5A6A] mb-1" }, "Key assumption"), /* @__PURE__ */ React.createElement("p", { className: "text-[#8B8B9A] italic leading-relaxed" }, r.assumption)), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-[#5A5A6A] pt-1 border-t border-[#2A2A38]/60" }, "Realization curve: Y1 ", (sl.r[0] * 100).toFixed(0), "% / Y2 ", (sl.r[1] * 100).toFixed(0), "% / Y3 ", (sl.r[2] * 100).toFixed(0), "% \u2014 value above is at full Y3 maturity."));
+      })()), /* @__PURE__ */ React.createElement("div", { className: "text-right shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: `font-mono text-lg ${impact > 0 ? "text-[#FFE600]" : impact < 0 ? "text-[#F87171]" : "text-[#5A5A6A]"}` }, impact > 0 ? "+" : "", fmtINR(impact)), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-wider text-[#5A5A6A]" }, "annual @ Y3"))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3 mb-4 pb-4 border-b border-dashed border-[#2A2A38]/60 flex-wrap" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] uppercase tracking-[0.15em] text-[#8B8B9A] flex items-center gap-1" }, /* @__PURE__ */ React.createElement(Pencil, { size: 10 }), " Your current baseline"), /* @__PURE__ */ React.createElement(NumInput, { value: base, step: sl.step, prefix: sl.unit === "\u20B9" ? "\u20B9" : null, suffix: sl.unit !== "\u20B9" ? sl.unit : null, onChange: (v) => updateBaseline(sl.id, v, sl) }), isEdited && /* @__PURE__ */ React.createElement("button", { onClick: () => updateBaseline(sl.id, sl.baseline, sl), className: "text-[10px] text-[#5A5A6A] hover:text-[#FFE600] transition" }, "reset to default (", fmtVal(sl.baseline, sl.unit), ")")), /* @__PURE__ */ React.createElement("div", { className: "relative pt-6 pb-2 mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "absolute top-5 w-px h-3 bg-[#5A5A6A]", style: { left: `${basePct}%` } }, /* @__PURE__ */ React.createElement("div", { className: "absolute -top-4 -translate-x-1/2 text-[9px] uppercase tracking-wider text-[#5A5A6A] font-mono whitespace-nowrap" }, "base \xB7 ", fmtVal(base, sl.unit))), /* @__PURE__ */ React.createElement("input", { type: "range", min: sl.min, max: sl.max, step: sl.step, value: target, onChange: (e) => setTargets((v) => ({ ...v, [sl.id]: parseFloat(e.target.value) })), className: "w-full" }), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between mt-1" }, /* @__PURE__ */ React.createElement("span", { className: "font-mono text-[10px] text-[#5A5A6A]" }, fmtVal(sl.min, sl.unit)), /* @__PURE__ */ React.createElement("div", { className: "text-center" }, /* @__PURE__ */ React.createElement("div", { className: "font-mono text-sm text-[#F4F4F0]" }, "target \xB7 ", fmtVal(target, sl.unit)), delta !== 0 && /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-mono ${delta > 0 ? "text-[#4ADE80]" : "text-[#F87171]"}` }, delta > 0 ? "\u25B2" : "\u25BC", " ", sl.unit === "\u20B9" ? fmtINR(Math.abs(delta)) : `${Math.abs(delta).toFixed(sl.step < 1 ? 1 : 0)}${sl.unit !== "\u20B9" ? sl.unit : ""}`, " ", sl.better === "higher" ? "improvement" : "reduction")), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-[10px] text-[#5A5A6A]" }, fmtVal(sl.max, sl.unit)))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-[#1C1C26]" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[9px] uppercase tracking-[0.15em] text-[#5A5A6A] mb-1 flex items-center gap-1" }, "Y1 Investment ", isInvOverride && /* @__PURE__ */ React.createElement("span", { className: "text-[#FFE600]/70 normal-case" }, "\xB7 custom")), /* @__PURE__ */ React.createElement(
+        NumInput,
+        {
+          value: Math.round(investY1),
+          step: 5e4,
+          prefix: "\u20B9",
+          width: 100,
+          onChange: (v) => setInvestments((inv) => ({ ...inv, [sl.id]: v }))
+        }
+      ), isInvOverride && /* @__PURE__ */ React.createElement("button", { onClick: () => setInvestments((inv) => {
+        const n = { ...inv };
+        delete n[sl.id];
+        return n;
+      }), className: "text-[9px] text-[#5A5A6A] hover:text-[#FFE600] transition mt-1" }, "reset to auto (", fmtINR((subResult == null ? void 0 : subResult.autoInvest) || 0), ")")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[9px] uppercase tracking-[0.15em] text-[#5A5A6A] mb-1" }, "3-Yr Net"), /* @__PURE__ */ React.createElement("div", { className: `font-mono text-sm ${net3 > 0 ? "text-[#4ADE80]" : net3 < 0 ? "text-[#F87171]" : "text-[#5A5A6A]"}` }, net3 >= 0 ? "+" : "", fmtINR(net3)), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-[#5A5A6A] font-mono" }, "gross ", fmtINR(impact3))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[9px] uppercase tracking-[0.15em] text-[#5A5A6A] mb-1" }, "3-Yr ROI"), /* @__PURE__ */ React.createElement("div", { className: `font-mono text-sm ${subROI && subROI > 0 ? "text-[#4ADE80]" : subROI && subROI < 0 ? "text-[#F87171]" : "text-[#5A5A6A]"}` }, fmtPct(subROI))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[9px] uppercase tracking-[0.15em] text-[#5A5A6A] mb-1" }, "Payback"), /* @__PURE__ */ React.createElement("div", { className: "font-mono text-sm text-[#F4F4F0]" }, fmtMonths(subPayback)), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-[#5A5A6A] font-mono" }, "curve ", (sl.r[0] * 100).toFixed(0), "/", (sl.r[1] * 100).toFixed(0), "/", (sl.r[2] * 100).toFixed(0)))));
+    })), /* @__PURE__ */ React.createElement("div", { className: "mt-8 flex items-start gap-2 p-4 bg-[#14141C]/50 border border-[#1C1C26] text-xs text-[#8B8B9A]" }, /* @__PURE__ */ React.createElement(Info, { size: 14, className: "shrink-0 mt-0.5 text-[#FFE600]" }), /* @__PURE__ */ React.createElement("p", { className: "leading-relaxed" }, "Investments are auto-calculated from a default cost-per-unit-of-improvement (overridable). Realization curves are conservative defaults \u2014 process changes ramp fast, culture/brand shifts ramp slow. Investment phasing assumes 100% Y1 + 30% Y2 maintenance + 30% Y3. All coefficients should be calibrated against EY India internal benchmarks before partner review."))), /* @__PURE__ */ React.createElement("aside", { className: "border-l border-[#1C1C26] p-6 bg-[#0E0E14] overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A] mb-3" }, "3-Year Net Value"), /* @__PURE__ */ React.createElement("div", { className: `font-display font-medium leading-none mb-2 ${(metrics == null ? void 0 : metrics.net3yr) > 0 ? "text-[#FFE600]" : (metrics == null ? void 0 : metrics.net3yr) < 0 ? "text-[#F87171]" : "text-[#F4F4F0]"}`, style: { fontSize: "2.75rem" } }, (metrics == null ? void 0 : metrics.net3yr) >= 0 ? "+" : "", fmtINR((metrics == null ? void 0 : metrics.net3yr) || 0)), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 text-xs text-[#8B8B9A] mb-5" }, /* @__PURE__ */ React.createElement(ArrowUpRight, { size: 12, className: "text-[#4ADE80]" }), mode === "firm" ? "EY India firm-wide" : `${selected.length} service line${selected.length > 1 ? "s" : ""}`, " \xB7 cumulative"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-4 mb-6 pb-5 border-b border-[#1C1C26]" }, /* @__PURE__ */ React.createElement(StatBlock, { label: "Y3 Annual", value: fmtINR((metrics == null ? void 0 : metrics.value) || 0), sub: "at maturity", color: "text-[#F4F4F0]" }), /* @__PURE__ */ React.createElement(StatBlock, { label: "3-Yr Investment", value: fmtINR((metrics == null ? void 0 : metrics.invest3yr) || 0), sub: `Y1: ${fmtINR((metrics == null ? void 0 : metrics.investY1) || 0)}`, color: "text-[#F4F4F0]" }), /* @__PURE__ */ React.createElement(StatBlock, { label: "3-Yr ROI", value: fmtPct(metrics == null ? void 0 : metrics.roi), color: (metrics == null ? void 0 : metrics.roi) > 0 ? "text-[#4ADE80]" : "text-[#F87171]" }), /* @__PURE__ */ React.createElement(StatBlock, { label: "Payback", value: fmtMonths(metrics == null ? void 0 : metrics.payback), color: "text-[#F4F4F0]" })), /* @__PURE__ */ React.createElement("div", { className: "mb-6" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A] mb-3" }, "3-Year Buildup"), /* @__PURE__ */ React.createElement(ResponsiveContainer, { width: "100%", height: 180 }, /* @__PURE__ */ React.createElement(ComposedChart, { data: buildupMerged, margin: { top: 5, right: 10, left: -10, bottom: 0 } }, /* @__PURE__ */ React.createElement(CartesianGrid, { stroke: "#1C1C26", vertical: false }), /* @__PURE__ */ React.createElement(XAxis, { dataKey: "year", tick: { fill: "#8B8B9A", fontSize: 11 }, axisLine: false, tickLine: false }), /* @__PURE__ */ React.createElement(YAxis, { tick: { fill: "#5A5A6A", fontSize: 9 }, axisLine: false, tickLine: false, tickFormatter: (v) => fmtINR(v), width: 55 }), /* @__PURE__ */ React.createElement(Tooltip, { contentStyle: { background: "#14141C", border: "1px solid #2A2A38", fontSize: 11 }, formatter: (v, name) => [fmtINR(v), name] }), /* @__PURE__ */ React.createElement(Legend, { wrapperStyle: { fontSize: 10, color: "#8B8B9A" }, iconSize: 8 }), /* @__PURE__ */ React.createElement(Bar, { dataKey: "impact", name: "Impact", fill: "#FFE600", radius: [2, 2, 0, 0] }), /* @__PURE__ */ React.createElement(Bar, { dataKey: "invest", name: "Invest", fill: "#A78BFA", radius: [2, 2, 0, 0] }), /* @__PURE__ */ React.createElement(Line, { dataKey: "cum", name: "Cum. Net", stroke: "#4ADE80", strokeWidth: 2, dot: { r: 3, fill: "#4ADE80" } })))), /* @__PURE__ */ React.createElement("div", { className: "mb-6" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A] mb-3" }, "By Category (Y3 Annual)"), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, Object.entries(CAT_META).map(([k, meta]) => {
+      const v = (metrics == null ? void 0 : metrics.byCat[k]) || 0;
+      const total = Math.abs((metrics == null ? void 0 : metrics.value) || 1);
+      const pct = Math.abs(v) / total * 100;
+      return /* @__PURE__ */ React.createElement("div", { key: k }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-2 h-2", style: { background: meta.color } }), /* @__PURE__ */ React.createElement("span", { className: "text-xs text-[#F4F4F0]" }, meta.name)), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-xs text-[#F4F4F0]" }, fmtINR(v))), /* @__PURE__ */ React.createElement("div", { className: "w-full h-0.5 bg-[#1C1C26]" }, /* @__PURE__ */ React.createElement("div", { className: "h-full transition-all", style: { width: `${Math.min(pct, 100)}%`, background: meta.color } })));
+    }))), /* @__PURE__ */ React.createElement("div", { className: "border-t border-[#1C1C26] pt-5 mb-6" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-[0.2em] text-[#8B8B9A] mb-3" }, "By Lever (Y3 Annual)"), /* @__PURE__ */ React.createElement(ResponsiveContainer, { width: "100%", height: 180 }, /* @__PURE__ */ React.createElement(BarChart, { data: barData, layout: "vertical", margin: { top: 0, right: 30, left: 0, bottom: 0 } }, /* @__PURE__ */ React.createElement(XAxis, { type: "number", hide: true }), /* @__PURE__ */ React.createElement(YAxis, { type: "category", dataKey: "name", tick: { fill: "#8B8B9A", fontSize: 11 }, axisLine: false, tickLine: false, width: 90 }), /* @__PURE__ */ React.createElement(Tooltip, { cursor: { fill: "rgba(255,230,0,0.05)" }, contentStyle: { background: "#14141C", border: "1px solid #2A2A38", fontSize: 11 }, formatter: (v) => fmtINR(v) }), /* @__PURE__ */ React.createElement(Bar, { dataKey: "value", radius: [0, 2, 2, 0] }, barData.map((d, i) => /* @__PURE__ */ React.createElement(Cell, { key: i, fill: d.key === activeLever ? "#FFE600" : "#3A3A4A" })))))), /* @__PURE__ */ React.createElement("div", { className: "mt-6 pt-5 border-t border-[#1C1C26] text-[10px] text-[#5A5A6A] leading-relaxed" }, "Prototype model \xB7 illustrative parameters \xB7 not for external distribution. Investment, realization curves & elasticity coefficients to be calibrated against EY India internal benchmarks before partner review."))))));
+  }
+  function CompareView({ scenarios }) {
+    const enriched = scenarios.map((s) => {
+      const pop = getPopulation(s.snapshot.mode, s.snapshot.firm, s.snapshot.selected);
+      const result = calcImpact(s.snapshot.targets, s.snapshot.baselines, s.snapshot.investments, pop);
+      const metrics = aggregateMetrics(result);
+      return { ...s, pop, result, metrics };
+    });
+    const maxNet = Math.max(...enriched.map((e) => {
+      var _a;
+      return Math.abs(((_a = e.metrics) == null ? void 0 : _a.net3yr) || 0);
+    }), 1);
+    return /* @__PURE__ */ React.createElement("div", { className: "p-8" }, /* @__PURE__ */ React.createElement("div", { className: "mb-6" }, /* @__PURE__ */ React.createElement("h2", { className: "font-display text-3xl font-medium mb-1" }, "Scenario Comparison"), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-[#8B8B9A]" }, "Side-by-side view of ", scenarios.length, " saved scenario", scenarios.length > 1 ? "s" : "", ".")), /* @__PURE__ */ React.createElement("div", { className: `grid gap-4 ${scenarios.length === 2 ? "lg:grid-cols-2" : scenarios.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-1"}` }, enriched.map((s) => {
+      var _a, _b, _c;
+      const m = s.metrics;
+      const topLevers = m ? Object.entries(m.byLever).sort((a, b) => b[1] - a[1]).slice(0, 3) : [];
+      return /* @__PURE__ */ React.createElement("div", { key: s.id, className: "bg-[#14141C] border border-[#1C1C26] p-6" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-baseline justify-between mb-4" }, /* @__PURE__ */ React.createElement("h3", { className: "font-display text-xl font-medium" }, s.name), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-[#5A5A6A] font-mono uppercase tracking-wider" }, s.snapshot.mode === "firm" ? "FIRM" : `${s.snapshot.selected.length} SLs`)), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-[0.2em] text-[#8B8B9A] mb-2" }, "3-Year Net Value"), /* @__PURE__ */ React.createElement("div", { className: `font-display font-medium leading-none mb-1 ${(m == null ? void 0 : m.net3yr) > 0 ? "text-[#FFE600]" : (m == null ? void 0 : m.net3yr) < 0 ? "text-[#F87171]" : "text-[#F4F4F0]"}`, style: { fontSize: "2.25rem" } }, (m == null ? void 0 : m.net3yr) >= 0 ? "+" : "", fmtINR((m == null ? void 0 : m.net3yr) || 0)), /* @__PURE__ */ React.createElement("div", { className: "w-full h-1 bg-[#1C1C26] mb-5 mt-2" }, /* @__PURE__ */ React.createElement("div", { className: "h-full bg-[#FFE600] transition-all", style: { width: `${Math.min(100, Math.abs((m == null ? void 0 : m.net3yr) || 0) / maxNet * 100)}%` } })), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-4 mb-5 pb-5 border-b border-[#1C1C26]" }, /* @__PURE__ */ React.createElement(StatBlock, { label: "Y3 Annual", value: fmtINR((m == null ? void 0 : m.value) || 0) }), /* @__PURE__ */ React.createElement(StatBlock, { label: "3-Yr Invest", value: fmtINR((m == null ? void 0 : m.invest3yr) || 0) }), /* @__PURE__ */ React.createElement(StatBlock, { label: "3-Yr ROI", value: fmtPct(m == null ? void 0 : m.roi), color: (m == null ? void 0 : m.roi) > 0 ? "text-[#4ADE80]" : "text-[#F87171]" }), /* @__PURE__ */ React.createElement(StatBlock, { label: "Payback", value: fmtMonths(m == null ? void 0 : m.payback) })), /* @__PURE__ */ React.createElement("div", { className: "mb-5" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-[0.2em] text-[#8B8B9A] mb-2" }, "Top Levers (Y3)"), topLevers.map(([k, v]) => /* @__PURE__ */ React.createElement("div", { key: k, className: "flex justify-between text-xs mb-1.5" }, /* @__PURE__ */ React.createElement("span", { className: "text-[#F4F4F0] font-ui" }, LEVERS[k].name), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-[#FFE600]" }, fmtINR(v))))), /* @__PURE__ */ React.createElement("div", { className: "mb-5" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] uppercase tracking-[0.2em] text-[#8B8B9A] mb-2" }, "By Category"), Object.entries(CAT_META).map(([k, meta]) => {
+        const v = (m == null ? void 0 : m.byCat[k]) || 0;
+        return /* @__PURE__ */ React.createElement("div", { key: k, className: "flex items-center justify-between text-xs mb-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-2 h-2", style: { background: meta.color } }), /* @__PURE__ */ React.createElement("span", { className: "text-[#F4F4F0]" }, meta.name)), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-[#F4F4F0]" }, fmtINR(v)));
+      })), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-[#5A5A6A] font-mono uppercase tracking-wider" }, "Pop: ", (((_a = s.pop) == null ? void 0 : _a.N) || 0).toLocaleString("en-IN"), " \xB7 Attr: ", ((((_b = s.pop) == null ? void 0 : _b.A) || 0) * 100).toFixed(0), "% \xB7 Hires: ", Math.round(((_c = s.pop) == null ? void 0 : _c.hiresPerYear) || 0).toLocaleString("en-IN")));
+    })));
+  }
+  const root = ReactDOM.createRoot(document.getElementById("root"));
+  root.render(React.createElement(App));
+})();
+  } catch (err) {
+    showStatus('<div class="title">Application error</div>' + (err.message || String(err)) + '<div class="small">' + (err.stack || '').split('\n').slice(0,3).join(' | ') + '</div>', true);
+    console.error(err);
+  }
+};
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', function() { setTimeout(window.__startApp, 100); });
+} else {
+  setTimeout(window.__startApp, 100);
+}
+</script>
+</body>
+</html>
