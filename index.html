@@ -65,16 +65,57 @@
       if (!window.__loaded.reactDom) missing.push('ReactDOM');
       if (!window.__loaded.recharts) missing.push('Recharts');
       if (!window.__loaded.tailwind) missing.push('Tailwind');
-      showStatus('<div class="title">Could not load: ' + missing.join(', ') + '</div>Your network is blocking scripts from <b>unpkg.com</b> or <b>cdn.tailwindcss.com</b>. Try mobile data, or ask the sender to host this file on a server.<div class="small">If you are on a personal network and still seeing this — try Chrome, Edge, or Firefox.</div>', true);
+      showStatus('<div class="title">Could not load: ' + missing.join(', ') + '</div>Some libraries failed to load. This can happen on slow mobile connections — <b>try refreshing the page once or twice</b>. Also try Chrome or Firefox if needed.<div class="small">If problem persists: try a different browser (Chrome, Edge, Firefox), or open this URL on a laptop.</div>', true);
     }
-  }, 8000);
+  }, 15000);
 </script>
 
 <script src="https://cdn.tailwindcss.com" onload="window.__loaded.tailwind=true; checkBoot();" onerror="checkBoot();"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin onload="window.__loaded.react=true; checkBoot();" onerror="checkBoot();"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin onload="window.__loaded.reactDom=true; checkBoot();" onerror="checkBoot();"></script>
 <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
-<script src="https://unpkg.com/recharts@2.12.0/umd/Recharts.min.js" onload="window.__loaded.recharts=true; checkBoot();" onerror="checkBoot();"></script>
+<script>
+  // Robust Recharts loader with fallback chain — works across mobile/desktop
+  (function() {
+    var sources = [
+      'https://cdn.jsdelivr.net/npm/recharts@2.12.0/umd/Recharts.min.js',
+      'https://unpkg.com/recharts@2.12.0/umd/Recharts.min.js',
+      'https://cdn.jsdelivr.net/npm/recharts@2.10.0/umd/Recharts.js'
+    ];
+    var idx = 0;
+    function tryNext() {
+      if (idx >= sources.length) { checkBoot(); return; }
+      var s = document.createElement('script');
+      s.src = sources[idx++];
+      s.onload = function() {
+        // Don't trust onload alone — verify the global actually exists
+        setTimeout(function() {
+          if (window.Recharts && window.Recharts.BarChart) {
+            window.__loaded.recharts = true;
+            checkBoot();
+          } else {
+            tryNext();
+          }
+        }, 100);
+      };
+      s.onerror = tryNext;
+      document.head.appendChild(s);
+    }
+    tryNext();
+    // Also poll the global directly in case any source loaded but events fired oddly
+    var pollAttempts = 0;
+    var poll = setInterval(function() {
+      pollAttempts++;
+      if (window.Recharts && window.Recharts.BarChart) {
+        window.__loaded.recharts = true;
+        checkBoot();
+        clearInterval(poll);
+      } else if (pollAttempts > 60) {  // 60 * 500ms = 30s
+        clearInterval(poll);
+      }
+    }, 500);
+  })();
+</script>
 
 <style>
   body { font-family: 'Instrument Sans', system-ui, sans-serif; }
